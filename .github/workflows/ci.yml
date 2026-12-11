@@ -17,9 +17,8 @@ jobs:
     with:
       # Tests run via `swift test` (mise's Swift toolchain), on macOS + Linux.
       enable-macos: true
-      enable-linux: false
-      # ubuntu-latest is Ubuntu 26.04, which no longer ships libxml2.so.2 that mise's Swift toolchain needs
-      # (swift-test: error while loading shared libraries: libxml2.so.2). Remove once the toolchain supports it.
+      enable-linux: true
+      # Keep Ubuntu 24.04 for compatibility with the Swift toolchain's libxml2.so.2 dependency.
       linux-runner: ubuntu-24.04
       # Lint tasks are defined in mise.toml (check_code, check_documentation).
       enable-lint: true
