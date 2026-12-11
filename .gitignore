@@ -15,3 +15,5 @@ public
 Derived/
 *.doccarchive
 /.swiftpm
+/factory/jobs/
+/.worktrees/
