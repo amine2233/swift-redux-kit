@@ -31,8 +31,8 @@ import ReduxKit
 
 ## Execution contexts and external events
 
-A store can retain an execution context independently of its observable state. The default
-`DefaultExecutionContext()` is transparent; existing initializers need no changes.
+A store can retain an execution context independently of its observable state. The
+`.default` execution context is transparent; existing initializers need no changes.
 
 ```mermaid
 flowchart LR

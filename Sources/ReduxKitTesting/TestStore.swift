@@ -70,7 +70,7 @@ public final class TestStore<State: Sendable & Hashable, Action: Sendable & Acti
         reducer: some Reducer<State, Action>,
         middlewares: some Collection<any Middleware<State, Action>>,
         services: [any StoreService<Action>] = [],
-        executionContext: any StoreExecutionContext = DefaultExecutionContext()
+        executionContext: any StoreExecutionContext = .default
     ) {
         let log = TransitionLog<Action, State>()
         self.log = log
@@ -92,7 +92,7 @@ public final class TestStore<State: Sendable & Hashable, Action: Sendable & Acti
     public convenience init(
         initialState: State,
         reducer: some Reducer<State, Action>,
-        executionContext: any StoreExecutionContext = DefaultExecutionContext()
+        executionContext: any StoreExecutionContext = .default
     ) {
         self.init(
             initialState: initialState,
