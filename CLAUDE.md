@@ -16,7 +16,7 @@ adapted to use Combine instead of the newer Observable framework.
 
 ## Package Structure
 
-The package consists of three main modules:
+The package includes the following modules and example:
 
 1. **ReduxKit** (Core): Contains the fundamental Redux architecture components
    - `Store<State, Action>`: Main store implementation using `@Observable` and `@MainActor`
@@ -33,7 +33,9 @@ The package consists of three main modules:
 3. **ReduxKitUI**: SwiftUI integration utilities
    - `Provider`: SwiftUI component for injecting store into environment
 
-4. **ExampleApp**: Example GitHub repository search app demonstrating usage
+4. **ReduxKitMacros**: Optional compile-time feature reducer composition with `@compose`
+
+5. **ExampleApp**: Example GitHub repository search app demonstrating usage
 
 ## Key Architecture Concepts
 
