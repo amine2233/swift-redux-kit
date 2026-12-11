@@ -101,6 +101,10 @@ final class Application {
 }
 ```
 
+NotificationService uses cross-platform Foundation, including Linux. The observer
+token is an opaque `NSObjectProtocol` available in both Apple Foundation and Linux
+Foundation; no Objective-C runtime or Apple-only notification framework is required.
+
 Post an event using `NotificationCenter.default.post(name: .customerDeleted, object: nil,
 userInfo: ["id": id])`. In tests, inject a private `NotificationCenter()`. Registration
 is synchronous when the service creates its stream, but starting the runtime is not a
