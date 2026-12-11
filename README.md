@@ -130,6 +130,12 @@ concurrently on posting threads, and should extract only Sendable action data.
 They must not assume the store's TaskLocal scope; capture Sendable dependencies during
 stream creation in a custom service when needed.
 
+`TimerService(interval: .seconds(5)) { ClockAction.tick }` illustrates the periodic API
+for an application-defined clock action. It sleeps for a
+positive interval before the first emission and between subsequent emissions, retains
+the newest pending tick, and accepts an injected Swift Clock for deterministic tests.
+Clock implementations must cooperate with cancellation.
+
 ### Execution context and CascadeKit previews
 
 A context is an immutable, Sendable adapter supplied by the application. ReduxKit has
