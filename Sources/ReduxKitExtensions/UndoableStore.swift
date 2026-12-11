@@ -51,7 +51,7 @@ public final class UndoableStore<
         middlewares: some Collection<any Middleware<State, Action>>,
         services: [any StoreService<Action>] = [],
         historyLimit: Int = 0,
-        executionContext: any StoreExecutionContext = DefaultExecutionContext()
+        executionContext: any StoreExecutionContext = .default
     ) {
         let store = Store(
             initialState: initialState,
@@ -76,7 +76,7 @@ public final class UndoableStore<
         reducer: some Reducer<State, Action>,
         services: [any StoreService<Action>] = [],
         historyLimit: Int = 0,
-        executionContext: any StoreExecutionContext = DefaultExecutionContext()
+        executionContext: any StoreExecutionContext = .default
     ) {
         let store = Store(
             initialState: initialState,

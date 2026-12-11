@@ -86,7 +86,7 @@ struct ExecutionContextTests {
 
     @Test
     func defaultIsTransparent() async {
-        let store = Store(initialState: State(), reducer: Record(), middlewares: [Effects(nested: nil)])
+        let store = Store(initialState: State(), reducer: Record(), middlewares: [Effects(nested: nil)], executionContext: .default)
         await Scope.$value.withValue("ambient") {
             await store.send(.start)
         }
