@@ -30,7 +30,7 @@ public final class Store<State: Sendable & Hashable, Action: Sendable & Actionab
         reducer: some Reducer<State, Action>,
         middlewares: some Collection<any Middleware<State, Action>>,
         services: [any StoreService<Action>] = [],
-        executionContext: any StoreExecutionContext = DefaultExecutionContext()
+        executionContext: any StoreExecutionContext = .default
     ) {
         self.state = state
         self.reducer = reducer
