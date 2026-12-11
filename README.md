@@ -29,6 +29,10 @@ Import in your code
 import ReduxKit
 ```
 
+## Compose feature reducers
+
+Use the optional `ReduxKitMacros` product to [compose feature reducers with `@compose`](docs/compose.md).
+
 ## Execution contexts and external events
 
 A store can retain an execution context independently of its observable state. The

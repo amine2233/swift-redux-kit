@@ -1,6 +1,7 @@
 // swift-tools-version: 6.0
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
+import CompilerPluginSupport
 import PackageDescription
 
 var targets: [Target] = [
@@ -8,6 +9,22 @@ var targets: [Target] = [
     // Targets can depend on other targets in this package and products from dependencies.
     .target(
         name: "ReduxKit"
+    ),
+    .macro(
+        name: "ReduxKitCompilerPlugin",
+        dependencies: [
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxBuilder", package: "swift-syntax")
+        ]
+    ),
+    .target(
+        name: "ReduxKitMacros",
+        dependencies: ["ReduxKit", "ReduxKitCompilerPlugin"]
+    ),
+    .testTarget(
+        name: "ReduxKitMacrosTests",
+        dependencies: ["ReduxKit", "ReduxKitMacros"]
     ),
     .testTarget(
         name: "ReduxKitTests",
@@ -64,6 +81,10 @@ let package = Package(
             targets: ["ReduxKit"]
         ),
         .library(
+            name: "ReduxKitMacros",
+            targets: ["ReduxKitMacros"]
+        ),
+        .library(
             name: "ReduxKitExtensions",
             targets: ["ReduxKitExtensions"]
         ),
@@ -77,7 +98,8 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-collections", from: "1.1.4")
+        .package(url: "https://github.com/apple/swift-collections", from: "1.1.4"),
+        .package(url: "https://github.com/swiftlang/swift-syntax.git", "600.0.1"..<"605.0.0")
     ],
     targets: targets
 )
