@@ -50,18 +50,62 @@ Neither service nor middleware directly changes state. The reducer remains synch
 and middleware follow-ups are processed depth-first. Independent sends may interleave
 while middleware suspends; there is no global serialization guarantee.
 
-### Service lifecycle
+### Headless lifecycle and notifications
 
 ```swift
+import Foundation
+import ReduxKit
+import ReduxKitExtensions
+
+struct CustomerState: Hashable, Sendable {
+    var customers: Set<UUID>
+}
+enum CustomerAction: Actionable {
+    case customerDeleted(UUID)
+}
+struct CustomerReducer: Reducer {
+    func reduce(oldState: CustomerState, with action: CustomerAction) -> CustomerState {
+        var state = oldState
+        switch action {
+        case let .customerDeleted(id):
+            state.customers.remove(id)
+        }
+        return state
+    }
+}
+extension Notification.Name {
+    static let customerDeleted = Self("customerDeleted")
+}
+
 @MainActor
 final class Application {
-    let store = makeCustomerStore()
+    let store: Store<CustomerState, CustomerAction>
     private let runtime = StoreRuntime()
+
+    init(customers: Set<UUID>) {
+        store = Store(
+            initialState: CustomerState(customers: customers),
+            reducer: CustomerReducer(),
+            middlewares: [any Middleware<CustomerState, CustomerAction>](),
+            services: [
+                NotificationService(name: .customerDeleted, center: .default) { notification in
+                    guard let id = notification.userInfo?["id"] as? UUID else { return nil }
+                    return .customerDeleted(id)
+                }
+            ]
+        )
+    }
 
     func start() { runtime.start(store) }
     func shutdown() async { await runtime.stop() }
 }
 ```
+
+Post an event using `NotificationCenter.default.post(name: .customerDeleted, object: nil,
+userInfo: ["id": id])`. In tests, inject a private `NotificationCenter()`. Registration
+is synchronous when the service creates its stream, but starting the runtime is not a
+subscription-readiness guarantee. Posts before subscription and in-flight callbacks at
+shutdown are not guaranteed to be delivered.
 
 Call `await store.run()` directly in structured application code or a SwiftUI `.task`,
 or use `StoreRuntime` to own a headless run. No services start in a Store initializer.
@@ -75,7 +119,12 @@ overload) return immediately rather than create duplicate subscriptions.
 Each service must return a fresh stream on every run, release resources in
 `onTermination`, and cooperate with cancellation. Services run concurrently;
 individual streams retain their iteration order but there is no cross-service action
-ordering. AsyncStream buffers rather than backpressures producers.
+ordering. AsyncStream buffers rather than backpressures producers. NotificationService
+defaults to the newest 64 pending actions (older pending actions may be dropped) and
+accepts a custom buffering policy. Notification transforms are synchronous, may run
+concurrently on posting threads, and should extract only Sendable action data.
+They must not assume the store's TaskLocal scope; capture Sendable dependencies during
+stream creation in a custom service when needed.
 
 ### Execution context and CascadeKit previews
 
