@@ -14,6 +14,9 @@ public final class Store<State: Sendable & Hashable, Action: Sendable & Actionab
     ///
     /// Exposed at package level so wrapping stores can run them through their own ``send(_:)``.
     package let services: [any StoreService<Action>]
+    /// The immutable context shared with built-in store wrappers.
+    package let executionContext: any StoreExecutionContext
+    @ObservationIgnored private var isRunningServices = false
 
     /// Creates an instance of `Store` with the folowing parameters.
     /// - Parameters:
@@ -21,16 +24,19 @@ public final class Store<State: Sendable & Hashable, Action: Sendable & Actionab
     ///   - reducer: The reduce
     ///   - middlewares: The middlewares
     ///   - services: The services emitting actions from outside the store, started by ``run()``
+    ///   - executionContext: Scope installed for dispatch, bindings and service runs.
     public init(
         initialState state: State,
         reducer: some Reducer<State, Action>,
         middlewares: some Collection<any Middleware<State, Action>>,
-        services: [any StoreService<Action>] = []
+        services: [any StoreService<Action>] = [],
+        executionContext: any StoreExecutionContext = DefaultExecutionContext()
     ) {
         self.state = state
         self.reducer = reducer
         self.middlewares = middlewares
         self.services = services
+        self.executionContext = executionContext
     }
 
     /// A subscript providing access to the state of the store.
@@ -42,8 +48,15 @@ public final class Store<State: Sendable & Hashable, Action: Sendable & Actionab
     ///
     /// The reducer handles the action synchronously and updates `state` before any middleware runs,
     /// so middleware observes the post-reduction state when it processes the action.
+    /// Independent sends may interleave when middleware suspends; follow-ups are depth-first.
     /// - Parameter action: An action defined in the reducer.
     public func send(_ action: Action) async {
+        await executionContext.executeAsync {
+            await process(action)
+        }
+    }
+
+    private func process(_ action: Action) async {
         let newState = reducer.reduce(oldState: state, with: action)
         if newState != state {
             self.state = newState
@@ -53,6 +66,7 @@ public final class Store<State: Sendable & Hashable, Action: Sendable & Actionab
 
     /// Runs every service registered at initialisation, feeding their actions into the store.
     ///
+    /// Concurrent runs on the same underlying store are ignored; a completed or cancelled run can restart.
     /// The call returns once every service has finished its stream. Cancelling the task that awaits
     /// this method tears all of them down, so the call site is whatever owns the store's lifetime — a
     /// view via the `task` modifier:
@@ -78,15 +92,38 @@ public final class Store<State: Sendable & Hashable, Action: Sendable & Actionab
     /// }
     /// ```
     public func run() async {
-        await runServices(services) { [self] action in
+        await run(services) { [self] action in
             await send(action)
+        }
+    }
+
+    /// Runs explicitly supplied services instead of the registered services.
+    /// A concurrent run on the same underlying store is ignored.
+    /// - Parameter services: The services to run concurrently.
+    public func run(_ services: [any StoreService<Action>]) async {
+        await run(services) { [self] action in
+            await send(action)
+        }
+    }
+
+    /// Shared ownership gate for the core store and all built-in wrappers.
+    package func run(
+        _ services: [any StoreService<Action>],
+        send: @escaping @MainActor @Sendable (Action) async -> Void
+    ) async {
+        guard !isRunningServices, !services.isEmpty, !Task.isCancelled else { return }
+
+        isRunningServices = true
+        defer { isRunningServices = false }
+        await executionContext.executeAsync {
+            await runServices(services, send: send)
         }
     }
 
     private func intercept(_ action: Action) async {
         for middleware in middlewares {
             if let nextAction = await middleware.process(state: state, with: action) {
-                await self.send(nextAction)
+                await process(nextAction)
             }
         }
     }
@@ -118,7 +155,8 @@ extension Store {
                     await self.send(deriveAction(action))
                     return nil
                 }
-            ]
+            ],
+            executionContext: executionContext
         )
 
         enableStateObservation(for: store, deriveState: deriveState)
@@ -161,19 +199,22 @@ extension Store {
         .init(
             get: { extract(self.state) },
             set: { newValue, transaction in
-                let action = embed(newValue)
+                var pendingAction: Action?
+                self.executionContext.execute {
+                    let action = embed(newValue)
+                    guard newValue != extract(self.state) else { return }
 
-                let oldValue = extract(self.state)
-                guard newValue != oldValue else { return }
-
-                withTransaction(transaction) {
-                    self.state = self.reducer.reduce(
-                        oldState: self.state, with: action
-                    )
+                    withTransaction(transaction) {
+                        self.state = self.reducer.reduce(oldState: self.state, with: action)
+                    }
+                    pendingAction = action
                 }
+                guard let action = pendingAction else { return }
 
                 Task {
-                    await self.intercept(action)
+                    await self.executionContext.executeAsync {
+                        await self.intercept(action)
+                    }
                 }
             }
         )
@@ -200,19 +241,22 @@ extension Store {
         .init(
             get: { self.state[keyPath: keyPath] },
             set: { newValue, transaction in
-                let action = send(newValue)
+                var pendingAction: Action?
+                self.executionContext.execute {
+                    let action = send(newValue)
+                    guard newValue != self.state[keyPath: keyPath] else { return }
 
-                let oldValue = self.state[keyPath: keyPath]
-                guard newValue != oldValue else { return }
-
-                withTransaction(transaction) {
-                    self.state = self.reducer.reduce(
-                        oldState: self.state, with: action
-                    )
+                    withTransaction(transaction) {
+                        self.state = self.reducer.reduce(oldState: self.state, with: action)
+                    }
+                    pendingAction = action
                 }
+                guard let action = pendingAction else { return }
 
                 Task {
-                    await self.intercept(action)
+                    await self.executionContext.executeAsync {
+                        await self.intercept(action)
+                    }
                 }
             }
         )

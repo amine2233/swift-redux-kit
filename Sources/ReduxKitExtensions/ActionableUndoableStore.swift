@@ -165,19 +165,22 @@ public final class ActionableUndoableStore<
     ///   - services: The services emitting actions from outside the store, started by ``run()``
     ///   - historyLimit: Maximum number of actions in history (default: 0 = unlimited)
     ///   - lifecycleMiddlewares: Optional middlewares that receive undo/redo lifecycle events
+    ///   - executionContext: Scope used by the underlying store.
     public convenience init(
         initialState: State,
         reducer: some Reducer<State, Action>,
         middlewares: some Collection<any Middleware<State, Action>>,
         services: [any StoreService<Action>] = [],
         historyLimit: Int = 0,
-        lifecycleMiddlewares: [any Middleware<State, UndoRedoLifecycleAction<Action>>] = []
+        lifecycleMiddlewares: [any Middleware<State, UndoRedoLifecycleAction<Action>>] = [],
+        executionContext: any StoreExecutionContext = DefaultExecutionContext()
     ) {
         let store = Store(
             initialState: initialState,
             reducer: reducer,
             middlewares: middlewares,
-            services: services
+            services: services,
+            executionContext: executionContext
         )
         self.init(store: store, historyLimit: historyLimit, lifecycleMiddlewares: lifecycleMiddlewares)
     }
@@ -190,18 +193,21 @@ public final class ActionableUndoableStore<
     ///   - services: The services emitting actions from outside the store, started by ``run()``
     ///   - historyLimit: Maximum number of actions in history (default: 0 = unlimited)
     ///   - lifecycleMiddlewares: Optional middlewares that receive undo/redo lifecycle events
+    ///   - executionContext: Scope used by the underlying store.
     public convenience init(
         initialState: State,
         reducer: some Reducer<State, Action>,
         services: [any StoreService<Action>] = [],
         historyLimit: Int = 0,
-        lifecycleMiddlewares: [any Middleware<State, UndoRedoLifecycleAction<Action>>] = []
+        lifecycleMiddlewares: [any Middleware<State, UndoRedoLifecycleAction<Action>>] = [],
+        executionContext: any StoreExecutionContext = DefaultExecutionContext()
     ) {
         let store = Store(
             initialState: initialState,
             reducer: reducer,
             middlewares: [any Middleware<State, Action>](),
-            services: services
+            services: services,
+            executionContext: executionContext
         )
         self.init(store: store, historyLimit: historyLimit, lifecycleMiddlewares: lifecycleMiddlewares)
     }
@@ -216,7 +222,12 @@ public final class ActionableUndoableStore<
     /// Actions emitted by the services go through this store's ``send(_:)``, so they are recorded in
     /// the undo history with their inverse action.
     public func run() async {
-        await runServices(store.services) { [self] action in
+        await run(store.services)
+    }
+
+    /// Runs explicitly supplied services through this wrapper, sharing the underlying run gate.
+    public func run(_ services: [any StoreService<Action>]) async {
+        await store.run(services) { [self] action in
             await send(action)
         }
     }
@@ -234,7 +245,11 @@ public final class ActionableUndoableStore<
         let oldState = currentState
 
         // Get inverse action before applying the action
-        guard let inverseAction = action.inverse(state: oldState) else {
+        var inverse: Action?
+        store.executionContext.execute {
+            inverse = action.inverse(state: oldState)
+        }
+        guard let inverseAction = inverse else {
             // If action can't be undone, just send it without recording
             await store.send(action)
             return
@@ -421,8 +436,10 @@ public final class ActionableUndoableStore<
 
     /// Notifies lifecycle middlewares of undo/redo events.
     private func notifyLifecycle(_ lifecycleAction: UndoRedoLifecycleAction<Action>) async {
-        for middleware in lifecycleMiddlewares {
-            _ = await middleware.process(state: currentState, with: lifecycleAction)
+        await store.executionContext.executeAsync {
+            for middleware in lifecycleMiddlewares {
+                _ = await middleware.process(state: currentState, with: lifecycleAction)
+            }
         }
     }
 }
@@ -448,7 +465,8 @@ extension ActionableUndoableStore {
                 }
             ],
             historyLimit: historyLimit,
-            lifecycleMiddlewares: []
+            lifecycleMiddlewares: [],
+            executionContext: store.executionContext
         )
 
         enableStateObservation(for: derivedStore, deriveState: deriveState)
@@ -494,7 +512,13 @@ extension ActionableUndoableStore {
             get: { extract(self.currentState) },
             set: { newValue in
                 Task {
-                    await self.send(embed(newValue))
+                    var action: Action?
+                    self.store.executionContext.execute {
+                        action = embed(newValue)
+                    }
+                    if let action {
+                        await self.send(action)
+                    }
                 }
             }
         )
@@ -515,7 +539,13 @@ extension ActionableUndoableStore {
             get: { self.currentState[keyPath: keyPath] },
             set: { newValue in
                 Task {
-                    await self.send(send(newValue))
+                    var action: Action?
+                    self.store.executionContext.execute {
+                        action = send(newValue)
+                    }
+                    if let action {
+                        await self.send(action)
+                    }
                 }
             }
         )

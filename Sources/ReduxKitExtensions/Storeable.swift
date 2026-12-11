@@ -21,6 +21,9 @@ public protocol Storeable<State, Action> {
     ///
     /// - Parameter action: An action to process
     func send(_ action: Action) async
+
+    /// Runs externally supplied services.
+    func run(_ services: [any StoreService<Action>]) async
 }
 
 extension Store: Storeable {}
