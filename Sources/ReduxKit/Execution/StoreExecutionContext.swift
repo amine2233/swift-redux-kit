@@ -25,3 +25,10 @@ public struct DefaultExecutionContext: StoreExecutionContext {
         await operation()
     }
 }
+
+extension StoreExecutionContext where Self == DefaultExecutionContext {
+    /// The transparent, pass-through execution context.
+    public static var `default`: Self {
+        .init()
+    }
+}

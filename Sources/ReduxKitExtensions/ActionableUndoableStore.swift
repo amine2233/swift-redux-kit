@@ -173,7 +173,7 @@ public final class ActionableUndoableStore<
         services: [any StoreService<Action>] = [],
         historyLimit: Int = 0,
         lifecycleMiddlewares: [any Middleware<State, UndoRedoLifecycleAction<Action>>] = [],
-        executionContext: any StoreExecutionContext = DefaultExecutionContext()
+        executionContext: any StoreExecutionContext = .default
     ) {
         let store = Store(
             initialState: initialState,
@@ -200,7 +200,7 @@ public final class ActionableUndoableStore<
         services: [any StoreService<Action>] = [],
         historyLimit: Int = 0,
         lifecycleMiddlewares: [any Middleware<State, UndoRedoLifecycleAction<Action>>] = [],
-        executionContext: any StoreExecutionContext = DefaultExecutionContext()
+        executionContext: any StoreExecutionContext = .default
     ) {
         let store = Store(
             initialState: initialState,
