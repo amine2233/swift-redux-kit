@@ -166,3 +166,22 @@ await EffectMiddleware().probe(state: State())
 completed inside `send`. The trade-off is that middleware performing real delays (for example
 `Task.sleep`) blocks `send` for that wall-clock time. Inject a clock into your middleware's
 dependencies if you need tests to stay fast.
+
+## Drive external services
+
+Use ``TestService`` to wait for a fresh subscription rather than sleeping before
+yielding into the service. Finish the continuation and await the run before
+asserting service actions with `receive`.
+
+```swift
+let service = TestService<AppAction>()
+// Construct TestStore with services: [service].
+let run = Task { await store.run() }
+var subscriptions = service.subscriptions.makeAsyncIterator()
+if let subscription = await subscriptions.next() {
+    subscription.yield(.increment)
+    subscription.finish()
+}
+await run.value
+await store.receive(.increment) { $0.counter += 1 }
+```
