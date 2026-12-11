@@ -87,6 +87,7 @@ run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 executor xcodebuild docc\
+    --scheme "${usage_main_library_name?}"\
     --platform "${usage_platform?}"\
     --hosting-base-path "${usage_hosting_base_path?}"\
     --output-path "public"\
