@@ -38,7 +38,7 @@ import Testing
 ///   `send(_:_:)`. Middleware that performs real delays (for example `Task.sleep`) blocks `send` for
 ///   that wall-clock time; inject a clock if your tests need to stay fast.
 @MainActor
-public final class TestStore<State: Sendable & Hashable, Action: Sendable & Actionable> {
+public final class TestStore<State: Sendable & Hashable, Action: Sendable & Actionable>: StoreRunnable {
     /// Controls whether every emitted action must be asserted.
     public enum Exhaustivity: Sendable {
         /// `finish()` fails if any reduced action was not consumed by a `receive(_:_:)`.

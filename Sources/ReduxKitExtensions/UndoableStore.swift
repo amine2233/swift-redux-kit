@@ -10,7 +10,7 @@ import ReduxKit
 public final class UndoableStore<
     State: Sendable & Hashable,
     Action: Sendable & Actionable
->: UndoableStoreable {
+>: UndoableStoreable, StoreRunnable {
     /// The underlying store managing the current state
     private let store: Store<State, Action>
 

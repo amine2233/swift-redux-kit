@@ -17,7 +17,8 @@ referenced objects and are not inherited by arbitrary external callbacks.
 A ``StoreService`` converts an external event source into a stream of actions.
 Give each run a fresh stream and use termination handlers to release resources.
 Concurrent runs on a single Store are ignored; cancellation and natural completion
-allow restart. Await the run directly in the caller-owned task.
+allow restart. The caller can await the run directly or use ``StoreRuntime`` to own
+the task. Starting a runtime is not a subscription readiness guarantee.
 
 ## Topics
 
@@ -33,3 +34,5 @@ allow restart. Await the run directly in the caller-owned task.
 - ``DefaultExecutionContext``
 - ``StoreService``
 - ``ClosureService``
+- ``StoreRunnable``
+- ``StoreRuntime``

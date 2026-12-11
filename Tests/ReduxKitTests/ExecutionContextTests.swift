@@ -111,26 +111,132 @@ struct ExecutionContextTests {
                 executionContext: Snapshot()
             )
         }
+
         var subscriptions = ready.makeAsyncIterator()
-        let firstRun = Task { await store.run() }
-        guard let first = await subscriptions.next() else {
-            Issue.record("Missing subscription")
-            return
-        }
+        let runtime = StoreRuntime()
+        runtime.start(store)
+        runtime.start(store)
+        guard let first = await subscriptions.next() else { Issue.record("Missing subscription"); return }
+
         await store.run()
         first.yield(.start)
         first.finish()
-        await firstRun.value
+        await waitUntil { !runtime.isRunning }
+        #expect(!runtime.isRunning)
         #expect(store.values == ["service", "service"])
+        // Natural completion or a cancellation may win; a fresh run must always be possible.
+        runtime.start(store)
+        guard let fresh = await subscriptions.next() else { Issue.record("Missing restart"); return }
 
-        let secondRun = Task { await store.run() }
-        guard let second = await subscriptions.next() else {
-            Issue.record("Missing restart")
-            return
+        async let stop1: Void = runtime.stop()
+        async let stop2: Void = runtime.stop()
+        _ = await (stop1, stop2)
+        fresh.finish()
+        #expect(!runtime.isRunning)
+        #expect(store.values.allSatisfy { $0 == "service" })
+    }
+
+    @Test
+    func runtimeReleaseCancelsTheService() async {
+        let (ready, readiness) = AsyncStream.makeStream(of: Void.self)
+        let (ended, termination) = AsyncStream.makeStream(of: Void.self)
+        let service = ClosureService<Action> {
+            AsyncStream { continuation in
+                continuation.onTermination = { _ in termination.yield(()); termination.finish() }
+                readiness.yield(())
+            }
         }
-        second.finish()
-        await secondRun.value
-        #expect(Scope.value == "caller")
+        let store = Store(
+            initialState: State(),
+            reducer: Record(),
+            middlewares: [Effects(nested: nil)],
+            services: [service]
+        )
+        var runtime: StoreRuntime? = StoreRuntime()
+        weak var weakRuntime = runtime
+        runtime?.start(store)
+        var subscribes = ready.makeAsyncIterator()
+        guard await subscribes.next() != nil else { Issue.record("Missing subscription"); return }
+
+        runtime = nil
+        #expect(weakRuntime == nil)
+        var terminations = ended.makeAsyncIterator()
+        #expect(await terminations.next() != nil)
+        readiness.finish()
+    }
+
+    @Test
+    func startWhileStoppingDoesNotReplaceTheRun() async {
+        let (ready, readiness) = AsyncStream.makeStream(of: Void.self)
+        let (stopping, cancellation) = AsyncStream.makeStream(of: Void.self)
+        let (release, releaseContinuation) = AsyncStream.makeStream(of: Void.self)
+        let (replacementReady, replacementReadiness) = AsyncStream.makeStream(of: Void.self)
+        let original = ControlledRun(ready: readiness, cancelled: cancellation, release: release)
+        let replacement = ControlledRun(
+            ready: replacementReadiness,
+            cancelled: cancellation,
+            release: release
+        )
+        let runtime = StoreRuntime()
+        runtime.start(original)
+        var subscriptions = ready.makeAsyncIterator()
+        guard await subscriptions.next() != nil else { Issue.record("Original did not start"); return }
+
+        let stop = Task { await runtime.stop() }
+        var cancellations = stopping.makeAsyncIterator()
+        guard await cancellations.next() != nil else { Issue.record("Not cancelled"); return }
+
+        runtime.start(replacement)
+        #expect(runtime.isRunning)
+        #expect(replacement.runCount == 0)
+        releaseContinuation.finish()
+        await stop.value
+        runtime.start(replacement)
+        var replacements = replacementReady.makeAsyncIterator()
+        #expect(await replacements.next() != nil)
+        await runtime.stop()
+        #expect(replacement.runCount == 1)
+        #expect(!runtime.isRunning)
+    }
+
+    @MainActor
+    private final class ControlledRun: StoreRunnable {
+        let ready: AsyncStream<Void>.Continuation
+        let cancelled: AsyncStream<Void>.Continuation
+        let release: AsyncStream<Void>
+        private(set) var runCount = 0
+
+        init(
+            ready: AsyncStream<Void>.Continuation,
+            cancelled: AsyncStream<Void>.Continuation,
+            release: AsyncStream<Void>
+        ) {
+            self.ready = ready
+            self.cancelled = cancelled
+            self.release = release
+        }
+
+        func run() async {
+            runCount += 1
+            // An intentionally separately owned task models cleanup that must be awaited even after
+            // cancellation. This allows the test to hold the runtime in its stopping state.
+            let cleanup = Task { [release] in
+                for await _ in release {}
+            }
+            await withTaskCancellationHandler {
+                ready.yield(())
+                await cleanup.value
+            } onCancel: { [cancelled] in
+                cancelled.yield(())
+            }
+        }
+    }
+
+    private func waitUntil(_ condition: @MainActor () -> Bool) async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !condition(), ContinuousClock.now < deadline {
+            await Task.yield()
+        }
     }
 
 #if canImport(SwiftUI)

@@ -6,7 +6,7 @@ import Observation
 /// actions.
 /// It coordinates between the state, reducer, and middlewares to maintain a predictable state container.
 @Observable @dynamicMemberLookup @MainActor
-public final class Store<State: Sendable & Hashable, Action: Sendable & Actionable> {
+public final class Store<State: Sendable & Hashable, Action: Sendable & Actionable>: StoreRunnable {
     private var state: State
     private let reducer: any Reducer<State, Action>
     private let middlewares: any Collection<any Middleware<State, Action>>
