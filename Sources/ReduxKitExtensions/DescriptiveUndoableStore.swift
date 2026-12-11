@@ -80,20 +80,23 @@ public final class DescriptiveUndoableStore<
     ///   - services: The services emitting actions from outside the store, started by ``run()``
     ///   - historyLimit: Maximum number of entries in history (default: 0 = unlimited)
     ///   - executionContext: Scope used by the underlying store.
+    ///   - actionTiming: Optional timing observer for actions on the underlying store.
     public convenience init(
         initialState: State,
         reducer: some Reducer<State, Action>,
         middlewares: some Collection<any Middleware<State, Action>>,
         services: [any StoreService<Action>] = [],
         historyLimit: Int = 0,
-        executionContext: any StoreExecutionContext = .default
+        executionContext: any StoreExecutionContext = .default,
+        actionTiming: StoreActionTimingHandler<Action>? = nil
     ) {
         let store = Store(
             initialState: initialState,
             reducer: reducer,
             middlewares: middlewares,
             services: services,
-            executionContext: executionContext
+            executionContext: executionContext,
+            actionTiming: actionTiming
         )
         self.init(store: store, historyLimit: historyLimit)
     }
@@ -106,19 +109,22 @@ public final class DescriptiveUndoableStore<
     ///   - services: The services emitting actions from outside the store, started by ``run()``
     ///   - historyLimit: Maximum number of entries in history (default: 0 = unlimited)
     ///   - executionContext: Scope used by the underlying store.
+    ///   - actionTiming: Optional timing observer for actions on the underlying store.
     public convenience init(
         initialState: State,
         reducer: some Reducer<State, Action>,
         services: [any StoreService<Action>] = [],
         historyLimit: Int = 0,
-        executionContext: any StoreExecutionContext = .default
+        executionContext: any StoreExecutionContext = .default,
+        actionTiming: StoreActionTimingHandler<Action>? = nil
     ) {
         let store = Store(
             initialState: initialState,
             reducer: reducer,
             middlewares: [any Middleware<State, Action>](),
             services: services,
-            executionContext: executionContext
+            executionContext: executionContext,
+            actionTiming: actionTiming
         )
         self.init(store: store, historyLimit: historyLimit)
     }

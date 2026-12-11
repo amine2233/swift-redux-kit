@@ -65,12 +65,14 @@ public final class TestStore<State: Sendable & Hashable, Action: Sendable & Acti
     ///   - middlewares: The middlewares under test.
     ///   - services: The services under test, started by ``run()``.
     ///   - executionContext: Scope used by the underlying store.
+    ///   - actionTiming: Optional timing observer for actions on the underlying store.
     public init(
         initialState: State,
         reducer: some Reducer<State, Action>,
         middlewares: some Collection<any Middleware<State, Action>>,
         services: [any StoreService<Action>] = [],
-        executionContext: any StoreExecutionContext = .default
+        executionContext: any StoreExecutionContext = .default,
+        actionTiming: StoreActionTimingHandler<Action>? = nil
     ) {
         let log = TransitionLog<Action, State>()
         self.log = log
@@ -80,7 +82,8 @@ public final class TestStore<State: Sendable & Hashable, Action: Sendable & Acti
             reducer: RecordingReducer(base: reducer, log: log),
             middlewares: middlewares,
             services: services,
-            executionContext: executionContext
+            executionContext: executionContext,
+            actionTiming: actionTiming
         )
     }
 
@@ -89,16 +92,19 @@ public final class TestStore<State: Sendable & Hashable, Action: Sendable & Acti
     ///   - initialState: The initial state.
     ///   - reducer: The reducer under test.
     ///   - executionContext: Scope used by the underlying store.
+    ///   - actionTiming: Optional timing observer for actions on the underlying store.
     public convenience init(
         initialState: State,
         reducer: some Reducer<State, Action>,
-        executionContext: any StoreExecutionContext = .default
+        executionContext: any StoreExecutionContext = .default,
+        actionTiming: StoreActionTimingHandler<Action>? = nil
     ) {
         self.init(
             initialState: initialState,
             reducer: reducer,
             middlewares: [any Middleware<State, Action>](),
-            executionContext: executionContext
+            executionContext: executionContext,
+            actionTiming: actionTiming
         )
     }
 

@@ -16,6 +16,7 @@ public final class Store<State: Sendable & Hashable, Action: Sendable & Actionab
     package let services: [any StoreService<Action>]
     /// The immutable context shared with built-in store wrappers.
     package let executionContext: any StoreExecutionContext
+    private let actionTiming: StoreActionTimingHandler<Action>?
     @ObservationIgnored private var isRunningServices = false
 
     /// Creates an instance of `Store` with the folowing parameters.
@@ -25,18 +26,21 @@ public final class Store<State: Sendable & Hashable, Action: Sendable & Actionab
     ///   - middlewares: The middlewares
     ///   - services: The services emitting actions from outside the store, started by ``run()``
     ///   - executionContext: Scope installed for dispatch, bindings and service runs.
+    ///   - actionTiming: Optional observer receiving a timing report for each completed action.
     public init(
         initialState state: State,
         reducer: some Reducer<State, Action>,
         middlewares: some Collection<any Middleware<State, Action>>,
         services: [any StoreService<Action>] = [],
-        executionContext: any StoreExecutionContext = .default
+        executionContext: any StoreExecutionContext = .default,
+        actionTiming: StoreActionTimingHandler<Action>? = nil
     ) {
         self.state = state
         self.reducer = reducer
         self.middlewares = middlewares
         self.services = services
         self.executionContext = executionContext
+        self.actionTiming = actionTiming
     }
 
     /// A subscript providing access to the state of the store.
@@ -57,6 +61,8 @@ public final class Store<State: Sendable & Hashable, Action: Sendable & Actionab
     }
 
     private func process(_ action: Action) async {
+        let startedAt = actionTiming == nil ? nil : ContinuousClock.now
+        defer { reportTiming(for: action, startedAt: startedAt) }
         let newState = reducer.reduce(oldState: state, with: action)
         if newState != state {
             self.state = newState
@@ -118,6 +124,11 @@ public final class Store<State: Sendable & Hashable, Action: Sendable & Actionab
         await executionContext.executeAsync {
             await runServices(services, send: send)
         }
+    }
+
+    private func reportTiming(for action: Action, startedAt: ContinuousClock.Instant?) {
+        guard let startedAt, let actionTiming else { return }
+        actionTiming(StoreActionTiming(action: action, startedAt: startedAt, finishedAt: .now))
     }
 
     private func intercept(_ action: Action) async {
@@ -200,10 +211,12 @@ extension Store {
             get: { extract(self.state) },
             set: { newValue, transaction in
                 var pendingAction: Action?
+                var startedAt: ContinuousClock.Instant?
                 self.executionContext.execute {
                     let action = embed(newValue)
                     guard newValue != extract(self.state) else { return }
 
+                    startedAt = self.actionTiming == nil ? nil : ContinuousClock.now
                     withTransaction(transaction) {
                         self.state = self.reducer.reduce(oldState: self.state, with: action)
                     }
@@ -213,6 +226,7 @@ extension Store {
 
                 Task {
                     await self.executionContext.executeAsync {
+                        defer { self.reportTiming(for: action, startedAt: startedAt) }
                         await self.intercept(action)
                     }
                 }
@@ -242,10 +256,12 @@ extension Store {
             get: { self.state[keyPath: keyPath] },
             set: { newValue, transaction in
                 var pendingAction: Action?
+                var startedAt: ContinuousClock.Instant?
                 self.executionContext.execute {
                     let action = send(newValue)
                     guard newValue != self.state[keyPath: keyPath] else { return }
 
+                    startedAt = self.actionTiming == nil ? nil : ContinuousClock.now
                     withTransaction(transaction) {
                         self.state = self.reducer.reduce(oldState: self.state, with: action)
                     }
@@ -255,6 +271,7 @@ extension Store {
 
                 Task {
                     await self.executionContext.executeAsync {
+                        defer { self.reportTiming(for: action, startedAt: startedAt) }
                         await self.intercept(action)
                     }
                 }

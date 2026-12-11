@@ -222,6 +222,7 @@ finish the continuation and await run completion before asserting transitions.
 
 - [Logging actions and external logs](docs/logging-service.md)
 - [Analytics and external consent events](docs/analytics-service.md)
+- [Per-action timestamps and durations](docs/action-timing.md)
 
 ## Inspiration Links
 
