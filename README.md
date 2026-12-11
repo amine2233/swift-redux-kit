@@ -221,6 +221,7 @@ finish the continuation and await run completion before asserting transitions.
 ## Observability examples
 
 - [Logging actions and external logs](docs/logging-service.md)
+- [Analytics and external consent events](docs/analytics-service.md)
 
 ## Inspiration Links
 
