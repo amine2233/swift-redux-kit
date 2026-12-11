@@ -1,34 +1,22 @@
-# Action timestamps and durations
+# Measure middleware execution time
 
-Use the optional Store action timing observer to measure the complete action
-pipeline, rather than measuring only one middleware or the long-lived service run.
+Use `TimingMiddleware` from `ReduxKitExtensions` to measure an async middleware you already register with a store.
 
 ```swift
+import ReduxKit
+import ReduxKitExtensions
+
+let timedMiddleware = TimingMiddleware(customerMiddleware) { timing in
+    print("\(timing.action) took \(timing.duration)")
+}
+
 let store = Store(
-    initialState: AppState(),
-    reducer: appReducer,
-    middlewares: [appMiddleware],
-    actionTiming: { report in
-        print("\(report.action) took \(report.duration)")
-    }
+    initialState: CustomerState(),
+    reducer: CustomerReducer(),
+    middlewares: [timedMiddleware]
 )
 ```
 
-Each report provides the action, `startedAt`, `finishedAt` and `duration`. The
-timestamps use Swift's monotonic ContinuousClock, not calendar time, so system
-clock changes do not affect durations. The observer runs synchronously on the
-main actor after the action's middleware completes. Keep the observer fast;
-forward measurements to a logging or analytics sink if appropriate.
+The report covers the wrapped middleware invocation, including the time it spends suspended. Reduction runs before middleware begins. If the middleware returns a follow-up action, the store dispatches it after the timing report. The resulting invocation receives its own report.
 
-A parent action's duration is inclusive of middleware follow-ups, and each
-follow-up also has its own report. Independent dispatches may overlap; summing
-their times is not a total wall-clock measure. Service-emitted actions are
-measured just like direct dispatches, excluding the long-lived service lifetime.
-Core SwiftUI binding timings include the interval between synchronous reduction
-and its asynchronous middleware task. Unchanged binding values do not dispatch
-an action and do not produce a report.
-
-The convenience initializers of all built-in undoable stores and TestStore accept
-the same observer. It measures underlying reducer/middleware dispatches, not
-snapshot-only undo/redo, and it does not inherit across deprecated derived stores
-whose action types may differ. No timing is collected by default.
+The observer runs synchronously when the wrapped middleware returns. Keep it fast and use a concurrency-safe sink if reports can overlap.

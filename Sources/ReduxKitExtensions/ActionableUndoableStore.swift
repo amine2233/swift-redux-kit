@@ -166,7 +166,6 @@ public final class ActionableUndoableStore<
     ///   - historyLimit: Maximum number of actions in history (default: 0 = unlimited)
     ///   - lifecycleMiddlewares: Optional middlewares that receive undo/redo lifecycle events
     ///   - executionContext: Scope used by the underlying store.
-    ///   - actionTiming: Optional timing observer for actions on the underlying store.
     public convenience init(
         initialState: State,
         reducer: some Reducer<State, Action>,
@@ -174,16 +173,14 @@ public final class ActionableUndoableStore<
         services: [any StoreService<Action>] = [],
         historyLimit: Int = 0,
         lifecycleMiddlewares: [any Middleware<State, UndoRedoLifecycleAction<Action>>] = [],
-        executionContext: any StoreExecutionContext = .default,
-        actionTiming: StoreActionTimingHandler<Action>? = nil
+        executionContext: any StoreExecutionContext = .default
     ) {
         let store = Store(
             initialState: initialState,
             reducer: reducer,
             middlewares: middlewares,
             services: services,
-            executionContext: executionContext,
-            actionTiming: actionTiming
+            executionContext: executionContext
         )
         self.init(store: store, historyLimit: historyLimit, lifecycleMiddlewares: lifecycleMiddlewares)
     }
@@ -197,23 +194,20 @@ public final class ActionableUndoableStore<
     ///   - historyLimit: Maximum number of actions in history (default: 0 = unlimited)
     ///   - lifecycleMiddlewares: Optional middlewares that receive undo/redo lifecycle events
     ///   - executionContext: Scope used by the underlying store.
-    ///   - actionTiming: Optional timing observer for actions on the underlying store.
     public convenience init(
         initialState: State,
         reducer: some Reducer<State, Action>,
         services: [any StoreService<Action>] = [],
         historyLimit: Int = 0,
         lifecycleMiddlewares: [any Middleware<State, UndoRedoLifecycleAction<Action>>] = [],
-        executionContext: any StoreExecutionContext = .default,
-        actionTiming: StoreActionTimingHandler<Action>? = nil
+        executionContext: any StoreExecutionContext = .default
     ) {
         let store = Store(
             initialState: initialState,
             reducer: reducer,
             middlewares: [any Middleware<State, Action>](),
             services: services,
-            executionContext: executionContext,
-            actionTiming: actionTiming
+            executionContext: executionContext
         )
         self.init(store: store, historyLimit: historyLimit, lifecycleMiddlewares: lifecycleMiddlewares)
     }
