@@ -1,6 +1,6 @@
 import ReduxKit
 
-extension Storeable where Self: Sendable {
+extension Storeable {
     /// Runs the given services, forwarding every action they emit into the store.
     ///
     /// Use this overload for services that are not known when the store is built; services known up

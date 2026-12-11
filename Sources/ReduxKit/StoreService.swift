@@ -5,7 +5,7 @@
 /// (location updates, network reachability, a database, a socket, notifications) and emits an
 /// action every time that source changes.
 ///
-/// A service is started by awaiting `run(_:)` on a store, typically from the root view's `task`
+/// A service is started by awaiting `run()` on a store, typically from the root view's `task`
 /// modifier. Cancelling that task tears every service down.
 ///
 /// ```swift
@@ -29,6 +29,8 @@ public protocol StoreService<Action>: Sendable {
 
     /// The stream of actions produced by the observed source.
     ///
+    /// Create a fresh stream for each run. Install termination cleanup for external resources.
+    /// Buffering is chosen by the service; AsyncStream does not provide producer backpressure.
     /// Finish the stream when the source is exhausted; a service that never finishes keeps
     /// running until the task awaiting it is cancelled.
     ///
@@ -69,12 +71,16 @@ public struct ClosureService<Action: Sendable & Actionable>: StoreService {
 ///   - send: The closure fed with every emitted action.
 package func runServices<Action: Sendable & Actionable>(
     _ services: [any StoreService<Action>],
-    send: @Sendable @escaping (Action) async -> Void
+    send: @MainActor @Sendable @escaping (Action) async -> Void
 ) async {
     await withTaskGroup(of: Void.self) { group in
         for service in services {
             group.addTask {
+                guard !Task.isCancelled else { return }
+
                 for await action in service.actions() {
+                    guard !Task.isCancelled else { continue }
+
                     await send(action)
                 }
             }

@@ -64,11 +64,13 @@ public final class TestStore<State: Sendable & Hashable, Action: Sendable & Acti
     ///   - reducer: The reducer under test.
     ///   - middlewares: The middlewares under test.
     ///   - services: The services under test, started by ``run()``.
+    ///   - executionContext: Scope used by the underlying store.
     public init(
         initialState: State,
         reducer: some Reducer<State, Action>,
         middlewares: some Collection<any Middleware<State, Action>>,
-        services: [any StoreService<Action>] = []
+        services: [any StoreService<Action>] = [],
+        executionContext: any StoreExecutionContext = .default
     ) {
         let log = TransitionLog<Action, State>()
         self.log = log
@@ -77,7 +79,8 @@ public final class TestStore<State: Sendable & Hashable, Action: Sendable & Acti
             initialState: initialState,
             reducer: RecordingReducer(base: reducer, log: log),
             middlewares: middlewares,
-            services: services
+            services: services,
+            executionContext: executionContext
         )
     }
 
@@ -85,14 +88,17 @@ public final class TestStore<State: Sendable & Hashable, Action: Sendable & Acti
     /// - Parameters:
     ///   - initialState: The initial state.
     ///   - reducer: The reducer under test.
+    ///   - executionContext: Scope used by the underlying store.
     public convenience init(
         initialState: State,
-        reducer: some Reducer<State, Action>
+        reducer: some Reducer<State, Action>,
+        executionContext: any StoreExecutionContext = .default
     ) {
         self.init(
             initialState: initialState,
             reducer: reducer,
-            middlewares: [any Middleware<State, Action>]()
+            middlewares: [any Middleware<State, Action>](),
+            executionContext: executionContext
         )
     }
 

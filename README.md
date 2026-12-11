@@ -29,6 +29,105 @@ Import in your code
 import ReduxKit
 ```
 
+## Execution contexts and external events
+
+A store can retain an execution context independently of its observable state. The
+`.default` execution context is transparent; existing initializers need no changes.
+
+```mermaid
+flowchart LR
+    Event[External event] --> Service[StoreService]
+    Service --> Action
+    Action --> Store
+    Store --> Reducer
+    Reducer --> State
+    State --> Middleware
+    Middleware -->|Optional follow-up| Action
+```
+
+Services emit actions from outside the store; middleware reacts to dispatched actions.
+Neither service nor middleware directly changes state. The reducer remains synchronous,
+and middleware follow-ups are processed depth-first. Independent sends may interleave
+while middleware suspends; there is no global serialization guarantee.
+
+### Execution context and CascadeKit previews
+
+A context is an immutable, Sendable adapter supplied by the application. ReduxKit has
+no dependency on any DI framework. A public send executes reducer and middleware,
+including recursive follow-ups, inside one asynchronous scope. Independent sends,
+including those triggered by a service, establish their own scope. A nested send to a
+different store installs that store's context and restores the caller when it returns.
+The long-lived service run itself installs a separate scope before creating
+structured service tasks; it is not an individual action trace.
+
+For example, an application using CascadeKit can implement an adapter like this
+(the exact dependency types belong to the application, not ReduxKit):
+
+```swift
+import ReduxKit
+import CascadeKit
+
+struct CascadeExecutionContext: StoreExecutionContext {
+    private let dependencies: DependencyValues
+
+    init(dependencies: DependencyValues = .current) {
+        self.dependencies = dependencies
+    }
+
+    @MainActor
+    func execute(_ operation: @MainActor () -> Void) {
+        DependencyValues.$current.withValue(dependencies) { operation() }
+    }
+
+    @MainActor
+    func executeAsync(_ operation: @MainActor () async -> Void) async {
+        await DependencyValues.$current.withValue(dependencies) {
+            await operation()
+        }
+    }
+}
+```
+
+The application factory supplies `executionContext: CascadeExecutionContext()` when
+constructing its Store, capturing the dependency values in effect at that time:
+
+```swift
+#Preview("Customers") {
+    let store = withDependencies {
+        $0.context = .preview
+        $0.apiClient = .mockCustomers
+    } operation: {
+        makeCustomerStore() // supplies CascadeExecutionContext()
+    }
+    CustomerView(store: store)
+}
+```
+
+An adapter must execute the operation exactly once, inline or awaited, and restore
+the caller's scope. It must not silently schedule/detach operations or suppress
+cancellation. TaskLocal bindings inherit into structured child tasks and Task-created
+tasks; detached tasks and arbitrary external callbacks do not inherit them. A snapshot
+does not clone referenced dependencies or isolate global default caches.
+
+Both core SwiftUI binding setters execute their embed/extract comparison and reducer
+synchronously within the store context, preserving the supplied transaction; middleware
+runs in a separate task with the async context explicitly re-established. Binding getters
+and ordinary state reads execute in the caller's scope. Undoable wrapper binding setters
+remain asynchronous as before, but their action mapping and dispatch are scoped.
+Actionable undo/redo inverse computation and lifecycle middleware also use the store
+context. Deprecated derived stores inherit the parent's execution context for dispatch;
+state projection closures still run in the caller/observation scope. Thunk producers
+passed to `send(thunk:)` run in the caller's scope; the resulting action is scoped
+by Store.send. Standalone reducer/middleware probes likewise use the caller's scope.
+
+### Migration
+
+No dependency, platform target, or Store generic parameter changes are required.
+Provide a custom `executionContext:` only when you need explicit scoping. If you use
+`Storeable.run(_ services:)`, the built-in wrappers share the underlying run guard;
+custom Storeable implementations retain the default direct service runner and may
+override the new protocol requirement to implement their own lifecycle guard.
+
 ## Inspiration Links
 
 - [0.2.6] <https://github.com/mecid/swift-unidirectional-flow/tree/0.2.6> (using combine)

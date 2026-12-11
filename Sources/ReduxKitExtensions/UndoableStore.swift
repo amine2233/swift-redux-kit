@@ -44,18 +44,21 @@ public final class UndoableStore<
     ///   - middlewares: The middlewares for side effects
     ///   - services: The services emitting actions from outside the store, started by ``run()``
     ///   - historyLimit: Maximum number of states in history (default: 0 = unlimited)
+    ///   - executionContext: Scope used by the underlying store.
     public convenience init(
         initialState: State,
         reducer: some Reducer<State, Action>,
         middlewares: some Collection<any Middleware<State, Action>>,
         services: [any StoreService<Action>] = [],
-        historyLimit: Int = 0
+        historyLimit: Int = 0,
+        executionContext: any StoreExecutionContext = .default
     ) {
         let store = Store(
             initialState: initialState,
             reducer: reducer,
             middlewares: middlewares,
-            services: services
+            services: services,
+            executionContext: executionContext
         )
         self.init(store: store, historyLimit: historyLimit)
     }
@@ -67,17 +70,20 @@ public final class UndoableStore<
     ///   - reducer: The reducer for state mutations
     ///   - services: The services emitting actions from outside the store, started by ``run()``
     ///   - historyLimit: Maximum number of states in history (default: 0 = unlimited)
+    ///   - executionContext: Scope used by the underlying store.
     public convenience init(
         initialState: State,
         reducer: some Reducer<State, Action>,
         services: [any StoreService<Action>] = [],
-        historyLimit: Int = 0
+        historyLimit: Int = 0,
+        executionContext: any StoreExecutionContext = .default
     ) {
         let store = Store(
             initialState: initialState,
             reducer: reducer,
             middlewares: [any Middleware<State, Action>](),
-            services: services
+            services: services,
+            executionContext: executionContext
         )
         self.init(store: store, historyLimit: historyLimit)
     }
@@ -92,7 +98,12 @@ public final class UndoableStore<
     /// Actions emitted by the services go through this store's ``send(_:)``, so they are recorded in
     /// the undo history.
     public func run() async {
-        await runServices(store.services) { [self] action in
+        await run(store.services)
+    }
+
+    /// Runs explicitly supplied services through this wrapper, sharing the underlying run gate.
+    public func run(_ services: [any StoreService<Action>]) async {
+        await store.run(services) { [self] action in
             await send(action)
         }
     }
@@ -234,7 +245,8 @@ extension UndoableStore {
                     return nil
                 }
             ],
-            historyLimit: historyLimit
+            historyLimit: historyLimit,
+            executionContext: store.executionContext
         )
 
         enableStateObservation(for: derivedStore, deriveState: deriveState)
@@ -280,7 +292,13 @@ extension UndoableStore {
             get: { extract(self.currentState) },
             set: { newValue in
                 Task {
-                    await self.send(embed(newValue))
+                    var action: Action?
+                    self.store.executionContext.execute {
+                        action = embed(newValue)
+                    }
+                    if let action {
+                        await self.send(action)
+                    }
                 }
             }
         )
@@ -301,7 +319,13 @@ extension UndoableStore {
             get: { self.currentState[keyPath: keyPath] },
             set: { newValue in
                 Task {
-                    await self.send(send(newValue))
+                    var action: Action?
+                    self.store.executionContext.execute {
+                        action = send(newValue)
+                    }
+                    if let action {
+                        await self.send(action)
+                    }
                 }
             }
         )
