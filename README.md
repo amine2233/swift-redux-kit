@@ -10,7 +10,7 @@ Add this package to your Package.swift as dependency and to your target.
 dependencies: [
     .package(
         url: "https://github.com/amine2233/swift-redux-kit.git",
-        from: "1.0.0"
+        from: "1.1.0"
     )
 ],
 targets: [
@@ -161,7 +161,7 @@ npx skills add https://github.com/amine2233/swift-redux-kit.git --skill dev-skil
 To install a specific version:
 
 ```bash
-npx skills add https://github.com/amine2233/swift-redux-kit.git --skill dev-skills --version 1.0.0
+npx skills add https://github.com/amine2233/swift-redux-kit.git --skill dev-skills --version 1.1.0
 ```
 
 Then use the skill in your AI agent, for example:
@@ -216,14 +216,14 @@ To pin a specific version in your project configuration:
 ```json
 {
   "enabledPlugins": {
-    "redux-kit-expert@redux-kit-skill": "1.0.0"
+    "redux-kit-expert@redux-kit-skill": "1.1.0"
   },
   "extraKnownMarketplaces": {
     "redux-kit-expert": {
       "source": {
         "source": "github",
         "repo": "amine2233/swift-redux-kit.git",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     }
   }
