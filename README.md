@@ -218,6 +218,10 @@ For tests, ReduxKitTesting's `TestService<Action>` publishes a fresh continuatio
 on its `subscriptions` stream for each run. Await that readiness signal, yield actions,
 finish the continuation and await run completion before asserting transitions.
 
+## Observability examples
+
+- [Logging actions and external logs](docs/logging-service.md)
+
 ## Inspiration Links
 
 - [0.2.6] <https://github.com/mecid/swift-unidirectional-flow/tree/0.2.6> (using combine)
