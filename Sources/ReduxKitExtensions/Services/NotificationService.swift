@@ -2,6 +2,7 @@ import Foundation
 import ReduxKit
 
 /// Observes notifications and maps them to actions synchronously on the posting thread.
+/// Uses cross-platform Foundation NotificationCenter, including on Linux.
 public struct NotificationService<Action: Actionable>: StoreService {
     private let name: Notification.Name
     private let center: NotificationCenter
