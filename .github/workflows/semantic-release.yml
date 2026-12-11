@@ -26,4 +26,5 @@ jobs:
       # executor needs libxml2.so.2, which ubuntu-latest (Ubuntu 26.04) no longer ships.
       runner: ubuntu-24.04
       release-args: ${{ inputs.dry_run && '--dry-run --write-change-log' || '--write-change-log' }}
-    secrets: inherit
+    secrets:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
