@@ -118,7 +118,7 @@ public enum UndoRedoLifecycleAction<Action: Sendable & InvertibleActionable>: Ac
 public final class ActionableUndoableStore<
     State: UndoableState,
     Action: Sendable & InvertibleActionable
->: UndoableStoreable where Action.State == State {
+>: UndoableStoreable, StoreRunnable where Action.State == State {
     /// The underlying store managing the current state
     private let store: Store<State, Action>
 

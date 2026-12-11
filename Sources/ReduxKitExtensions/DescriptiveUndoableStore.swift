@@ -45,7 +45,7 @@ public struct HistoryEntry<State: Sendable & Hashable, Action: Sendable & Descri
 public final class DescriptiveUndoableStore<
     State: Sendable & Hashable,
     Action: Sendable & DescriptiveActionable
->: UndoableStoreable {
+>: UndoableStoreable, StoreRunnable {
     /// The underlying store managing the current state
     private let store: Store<State, Action>
 

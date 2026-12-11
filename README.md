@@ -50,6 +50,33 @@ Neither service nor middleware directly changes state. The reducer remains synch
 and middleware follow-ups are processed depth-first. Independent sends may interleave
 while middleware suspends; there is no global serialization guarantee.
 
+### Service lifecycle
+
+```swift
+@MainActor
+final class Application {
+    let store = makeCustomerStore()
+    private let runtime = StoreRuntime()
+
+    func start() { runtime.start(store) }
+    func shutdown() async { await runtime.stop() }
+}
+```
+
+Call `await store.run()` directly in structured application code or a SwiftUI `.task`,
+or use `StoreRuntime` to own a headless run. No services start in a Store initializer.
+A runtime owns one run; repeated starts while active or stopping are ignored; stop
+cancels and awaits the run. Natural completion, cancellation or an empty service list
+allows restart. Releasing the runtime cancels its task without waiting. Built-in undoable
+stores implement the same lifecycle interface and service actions preserve their history.
+Concurrent runs sharing the same underlying store (including the `run(_ services:)`
+overload) return immediately rather than create duplicate subscriptions.
+
+Each service must return a fresh stream on every run, release resources in
+`onTermination`, and cooperate with cancellation. Services run concurrently;
+individual streams retain their iteration order but there is no cross-service action
+ordering. AsyncStream buffers rather than backpressures producers.
+
 ### Execution context and CascadeKit previews
 
 A context is an immutable, Sendable adapter supplied by the application. ReduxKit has
