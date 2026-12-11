@@ -214,6 +214,10 @@ Provide a custom `executionContext:` only when you need explicit scoping. If you
 custom Storeable implementations retain the default direct service runner and may
 override the new protocol requirement to implement their own lifecycle guard.
 
+For tests, ReduxKitTesting's `TestService<Action>` publishes a fresh continuation
+on its `subscriptions` stream for each run. Await that readiness signal, yield actions,
+finish the continuation and await run completion before asserting transitions.
+
 ## Inspiration Links
 
 - [0.2.6] <https://github.com/mecid/swift-unidirectional-flow/tree/0.2.6> (using combine)
