@@ -33,6 +33,45 @@ import ReduxKit
 
 Use the optional `ReduxKitMacros` product to [compose feature reducers with `@compose`](docs/compose.md).
 
+## Undo and redo over part of the state
+
+`UndoableStore`, `DescriptiveUndoableStore` and `ActionableUndoableStore` wrap a store and snapshot its
+whole state. When only a *slice* of the state should be undoable (the document, not the selection, the
+playback or the panels), wrap the reducer instead:
+
+```swift
+struct EditorState: SnapshotUndoable {
+    var document = Document()
+    var selection: Int?
+    var history = UndoHistory<Document>(limit: 100)
+
+    var undoableSnapshot: Document {
+        get { document }
+        set { document = newValue }
+    }
+    var undoHistory: UndoHistory<Document> {
+        get { history }
+        set { history = newValue }
+    }
+}
+
+let reducer = EditorReducer().undoable { action in
+    switch action {
+    case .typed: .record(coalescing: "text")   // a burst of keystrokes is one step
+    case .deleted, .inserted: .record()
+    case .selected: .boundary                  // ends a coalescing run, never recorded
+    case .undo: .undo
+    case .redo: .redo
+    case .projectOpened: .reset                // clears the history
+    default: .ignore
+    }
+}
+```
+
+A change is recorded only when the snapshot really changed, the history is capped
+(`UndoHistory.defaultLimit` is 100), and undo/redo restore the snapshot without running the wrapped
+reducer. Read `state.canUndo` / `state.canRedo` to enable the buttons.
+
 ## Execution contexts and external events
 
 A store can retain an execution context independently of its observable state. The
